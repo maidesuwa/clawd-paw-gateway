@@ -191,13 +191,15 @@ export class GatewayWsClient {
       maxProtocol: this.opts.maxProtocol,
       client: {
         id: this.opts.clientId,
+        displayName: "clawd-paw-gateway",
         version: this.opts.clientVersion,
         platform: process.platform,
+        deviceFamily: this.opts.deviceFamily,
         mode: this.opts.mode,
       },
       role,
       scopes,
-      caps: [],
+      caps: ["tool-events"],
       auth,
       device: {
         id: identity.deviceId,
