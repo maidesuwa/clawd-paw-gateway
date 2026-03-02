@@ -77,3 +77,6 @@ Note: non-session events (connect/tick/etc.) are not forwarded; agent events are
 
 ## Spec
 See [SPEC.md](./SPEC.md).
+
+## PRD
+See [PRD.md](./PRD.md).
