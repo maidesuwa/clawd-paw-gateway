@@ -18,7 +18,7 @@ export class StateBusServer {
     this.apiKey = opts.apiKey?.trim() || undefined;
     this.getState = opts.getState;
 
-    this.wss = new WebSocketServer({ host: opts.bind, port: opts.port });
+    this.wss = new WebSocketServer({ host: opts.bind, port: opts.port, path: "/state" });
 
     this.wss.on("connection", (ws, req) => {
       if (this.apiKey) {

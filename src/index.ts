@@ -58,10 +58,12 @@ const client = new GatewayWsClient({
     console.log(`[statebus] target sessionKey: ${SESSION_KEY}`);
   },
   onClose: (code, reason) => {
-    publishIfChanged(reducer.setOffline(`gateway closed (${code}): ${reason}`));
+    console.error(`[statebus] gateway closed (): `);
+    publishIfChanged(reducer.setOffline(`gateway closed (): `));
   },
   onConnectError: (err) => {
-    publishIfChanged(reducer.setOffline(`gateway connect error: ${err.message}`));
+    console.error(`[statebus] gateway connect error: `);
+    publishIfChanged(reducer.setOffline(`gateway connect error: `));
   },
   onEvent: (evt) => {
     handleGatewayEvent(evt);
