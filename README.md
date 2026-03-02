@@ -66,10 +66,10 @@ In normal mode (`STATEBUS_SESSION_KEY=agent:main:main`), each message is a JSON 
 - Multi-session subscriptions
 
 
-### Forward-all events mode
-Set `STATEBUS_SESSION_KEY=*` to forward gateway events to clients.
+### Multi-session (session events) mode
+Set `STATEBUS_SESSION_KEY=*` to forward *session-related* events (chat/agent) for all sessions to clients.
 Messages look like:
 ```json
-{"kind":"gateway.event","frame":{"type":"event","event":"chat","payload":{...}}}
+{"kind":"statebus.event","event":"chat","sessionKey":"agent:main:main","payload":{...}}
 ```
-Note: `tick` events are skipped by default to avoid spam.
+Note: non-session events (connect/tick/etc.) are not forwarded; agent events are forwarded only after we can map runId -> sessionKey.

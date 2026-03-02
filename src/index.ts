@@ -39,6 +39,9 @@ const server = new StateBusServer({
       : reducer.getState(),
 });
 
+// Used only in multi-session event feed mode (STATEBUS_SESSION_KEY=*)
+const runIdToSessionKey = new Map<string, string>();
+
 function publishIfChanged(next: any | null) {
   if (!next) return;
   server.broadcast(next);
@@ -49,7 +52,7 @@ const client = new GatewayWsClient({
   token: GATEWAY_TOKEN,
   identityPath: IDENTITY_PATH,
   clientId: "gateway-client",
-  clientVersion: "0.1.1",
+  clientVersion: "0.1.2",
   mode: "backend",
   minProtocol: 3,
   maxProtocol: 3,
@@ -91,9 +94,29 @@ console.log(`[statebus] ws server: ws://${STATEBUS_BIND}:${STATEBUS_PORT}/state 
 
 function handleGatewayEvent(evt: GatewayEventFrame) {
   if (SEND_ALL_EVENTS) {
-    // tick is very noisy, skip by default
-    if (evt.event === "tick") return;
-    server.broadcast({ kind: "gateway.event", frame: evt });
+    // Multi-session event feed mode.
+    // Only forward *session-related* events (chat/agent). Clients can filter by sessionKey.
+    if (evt.event === "chat") {
+      const payload: any = evt.payload as any;
+      const runId = typeof payload?.runId === "string" ? payload.runId : undefined;
+      const sessionKey = typeof payload?.sessionKey === "string" ? payload.sessionKey : undefined;
+      if (runId && sessionKey) runIdToSessionKey.set(runId, sessionKey);
+      if (sessionKey) {
+        server.broadcast({ kind: "statebus.event", event: "chat", sessionKey, runId, payload, seq: evt.seq, stateVersion: evt.stateVersion });
+      }
+      return;
+    }
+
+    if (evt.event === "agent") {
+      const payload: any = evt.payload as any;
+      const runId = typeof payload?.runId === "string" ? payload.runId : undefined;
+      const sessionKey = runId ? runIdToSessionKey.get(runId) : undefined;
+      // If we can't associate the agent event with a session yet, drop it.
+      if (!sessionKey) return;
+      server.broadcast({ kind: "statebus.event", event: "agent", sessionKey, runId, payload, seq: evt.seq, stateVersion: evt.stateVersion });
+      return;
+    }
+
     return;
   }
   if (evt.event === "chat") {
