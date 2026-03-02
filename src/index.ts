@@ -12,6 +12,7 @@ function env(name: string, fallback?: string): string {
 }
 
 const SESSION_KEY = env("STATEBUS_SESSION_KEY", "agent:main:main");
+const SEND_ALL_EVENTS = SESSION_KEY.trim() === "*";
 const ERROR_HOLD_MS = Number(env("STATEBUS_ERROR_HOLD_MS", "2000"));
 
 const GATEWAY_URL = env("OPENCLAW_GATEWAY_URL", "ws://127.0.0.1:1877");
@@ -32,7 +33,10 @@ const server = new StateBusServer({
   bind: STATEBUS_BIND,
   port: Number.isFinite(STATEBUS_PORT) ? STATEBUS_PORT : 8790,
   apiKey: STATEBUS_API_KEY,
-  getState: () => reducer.getState(),
+  getInitial: () =>
+    SEND_ALL_EVENTS
+      ? { kind: "statebus.status", ok: false, sessionKey: SESSION_KEY, ts: Date.now() }
+      : reducer.getState(),
 });
 
 function publishIfChanged(next: any | null) {
@@ -53,17 +57,29 @@ const client = new GatewayWsClient({
   scopes: ["operator.read"],
   deviceFamily: "clawd-paw-gateway",
   onHelloOk: () => {
-    publishIfChanged(reducer.setOnlineIdle());
+    if (SEND_ALL_EVENTS) {
+      server.broadcast({ kind: "statebus.status", ok: true, sessionKey: SESSION_KEY, ts: Date.now() });
+    } else {
+      publishIfChanged(reducer.setOnlineIdle());
+    }
     console.log(`[statebus] connected to gateway: ${GATEWAY_URL}`);
     console.log(`[statebus] target sessionKey: ${SESSION_KEY}`);
   },
   onClose: (code, reason) => {
     console.error(`[statebus] gateway closed (${code}): ${reason}`);
-    publishIfChanged(reducer.setOffline(`gateway closed (${code}): ${reason}`));
+    if (SEND_ALL_EVENTS) {
+      server.broadcast({ kind: "statebus.status", ok: false, sessionKey: SESSION_KEY, ts: Date.now(), note: `gateway closed (${code}): ${reason}` });
+    } else {
+      publishIfChanged(reducer.setOffline(`gateway closed (${code}): ${reason}`));
+    }
   },
   onConnectError: (err) => {
     console.error(`[statebus] gateway connect error: ${err.message}`);
-    publishIfChanged(reducer.setOffline(`gateway connect error: ${err.message}`));
+    if (SEND_ALL_EVENTS) {
+      server.broadcast({ kind: "statebus.status", ok: false, sessionKey: SESSION_KEY, ts: Date.now(), note: `gateway connect error: ${err.message}` });
+    } else {
+      publishIfChanged(reducer.setOffline(`gateway connect error: ${err.message}`));
+    }
   },
   onEvent: (evt) => {
     handleGatewayEvent(evt);
@@ -74,6 +90,12 @@ client.start();
 console.log(`[statebus] ws server: ws://${STATEBUS_BIND}:${STATEBUS_PORT}/state (x-api-key required=${Boolean(STATEBUS_API_KEY)})`);
 
 function handleGatewayEvent(evt: GatewayEventFrame) {
+  if (SEND_ALL_EVENTS) {
+    // tick is very noisy, skip by default
+    if (evt.event === "tick") return;
+    server.broadcast({ kind: "gateway.event", frame: evt });
+    return;
+  }
   if (evt.event === "chat") {
     publishIfChanged(reducer.onChatEvent(evt.payload as ChatEvent));
     return;

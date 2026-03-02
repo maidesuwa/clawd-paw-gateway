@@ -1,22 +1,21 @@
 import { WebSocketServer, WebSocket } from "ws";
-import type { AgentState } from "./types.js";
 
 export type StateBusServerOptions = {
   bind: string;
   port: number;
   apiKey?: string;
-  getState: () => AgentState;
+  getInitial: () => unknown;
 };
 
 export class StateBusServer {
   private readonly wss: WebSocketServer;
   private readonly apiKey?: string;
   private readonly clients = new Set<WebSocket>();
-  private readonly getState: () => AgentState;
+  private readonly getInitial: () => unknown;
 
   constructor(opts: StateBusServerOptions) {
     this.apiKey = opts.apiKey?.trim() || undefined;
-    this.getState = opts.getState;
+    this.getInitial = opts.getInitial;
 
     this.wss = new WebSocketServer({ host: opts.bind, port: opts.port, path: "/state" });
 
@@ -35,7 +34,7 @@ export class StateBusServer {
 
       this.clients.add(ws);
 
-      ws.send(JSON.stringify(this.getState()));
+      ws.send(JSON.stringify(this.getInitial()));
 
       ws.on("close", () => {
         this.clients.delete(ws);
@@ -43,8 +42,8 @@ export class StateBusServer {
     });
   }
 
-  broadcast(state: AgentState) {
-    const payload = JSON.stringify(state);
+  broadcast(message: unknown) {
+    const payload = JSON.stringify(message);
     for (const ws of this.clients) {
       if (ws.readyState !== WebSocket.OPEN) continue;
       try {
