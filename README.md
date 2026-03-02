@@ -18,7 +18,7 @@ Create `.env`:
 ```bash
 # Which OpenClaw session to track
 # - agent:main:main (default) => reduce to AgentState
-# - * => forward ALL gateway events (clients filter)
+# - * => forward session-related chat/agent events for ALL sessions
 STATEBUS_SESSION_KEY=agent:main:main
 
 # Output WS server (LAN)
@@ -73,3 +73,7 @@ Messages look like:
 {"kind":"statebus.event","event":"chat","sessionKey":"agent:main:main","payload":{...}}
 ```
 Note: non-session events (connect/tick/etc.) are not forwarded; agent events are forwarded only after we can map runId -> sessionKey.
+
+
+## Spec
+See [SPEC.md](./SPEC.md).
